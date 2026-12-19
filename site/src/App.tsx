@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CopyButton } from "@/components/ui/copy-button";
 import LiveDemo from "@/components/live-demo";
+import { activeSection } from "@/lib/utils";
 
 const NAV = [
   { id: "live", label: "Live", href: "#live" },
@@ -20,18 +21,11 @@ export default function App() {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    const ids = NAV.map((item) => item.id);
     const update = () => {
       setScrolled(window.scrollY > 40);
-      let next = 0;
-      for (let i = 0; i < ids.length; i++) {
-        const el = document.getElementById(ids[i]);
-        if (el && el.getBoundingClientRect().top <= 96) next = i;
-      }
-      const atBottom =
-        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-      if (atBottom) next = ids.length - 1;
-      setActive(next);
+      const tops = NAV.map(({ id }) => document.getElementById(id)?.getBoundingClientRect().top);
+      const remaining = document.documentElement.scrollHeight - (window.innerHeight + window.scrollY);
+      setActive(activeSection(tops, remaining));
     };
     update();
     let raf = 0;
