@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { copyCode, type CopyStatus } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 
 function CopyIcon() {
@@ -45,11 +46,12 @@ export function CopyButton({
   code: string;
   className?: string;
 }) {
-  const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState<CopyStatus>("idle");
+  const copied = status === "copied";
 
   useEffect(() => {
     if (!copied) return;
-    const timeout = setTimeout(() => setCopied(false), 2000);
+    const timeout = setTimeout(() => setStatus("idle"), 2000);
     return () => clearTimeout(timeout);
   }, [copied]);
 
@@ -60,10 +62,7 @@ export function CopyButton({
         "relative z-10 flex h-7 w-7 items-center justify-center rounded-md border border-zinc-800 bg-zinc-900 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-50",
         className
       )}
-      onClick={() => {
-        navigator.clipboard.writeText(code);
-        setCopied(true);
-      }}
+      onClick={() => copyCode(code, navigator.clipboard, setStatus)}
     >
       <span className="sr-only">Copy</span>
       {copied ? (

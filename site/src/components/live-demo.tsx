@@ -1,15 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-
-type Point = { ts: number; value: number };
-type Measurements = {
-  points: Point[];
-  rawBytes: number;
-  compressedBytes: number;
-  count: number;
-  updatedAt: number | null;
-  codec: string | null;
-  stale: boolean;
-};
+import { feedStatus, plotObservations, readMeasurements, type Measurements, type Point } from "@/lib/observations";
 
 const integer = new Intl.NumberFormat("en-US");
 const date = new Intl.DateTimeFormat(undefined, {
@@ -26,21 +16,6 @@ const clockWithSeconds = new Intl.DateTimeFormat(undefined, {
 const localZone = new Intl.DateTimeFormat(undefined, { timeZoneName: "short" })
   .formatToParts(new Date())
   .find(part => part.type === "timeZoneName")?.value ?? "";
-
-function readMeasurements(value: unknown): Measurements {
-  if (!value || typeof value !== "object") throw new Error("Invalid measurement response");
-  const data = value as Measurements;
-  if (!Array.isArray(data.points) || !data.points.every(point =>
-    point && Number.isSafeInteger(point.ts) && point.ts > 0 && point.ts <= 8.64e15 &&
-    Number.isFinite(point.value) && point.value > 0
-  ) || ![data.rawBytes, data.compressedBytes, data.count].every(value =>
-    Number.isSafeInteger(value) && value >= 0
-  ) || !(data.updatedAt === null || (Number.isSafeInteger(data.updatedAt) && data.updatedAt > 0 && data.updatedAt <= 8.64e15)) ||
-    !(data.codec === null || typeof data.codec === "string") || typeof data.stale !== "boolean") {
-    throw new Error("Invalid measurement response");
-  }
-  return { ...data, points: [...data.points].sort((a, b) => a.ts - b.ts) };
-}
 
 export function FluxChart({ points }: { points: Point[] }) {
   const titleId = useId();
@@ -67,9 +42,9 @@ export function FluxChart({ points }: { points: Point[] }) {
   const right = width - 18;
   const x = (ts: number) => 62 + (ts - first.ts) / Math.max(last.ts - first.ts, 1) * (right - 62);
   const y = (value: number) => 22 + (1 - (Math.log10(value) - min) / range) * 164;
-  // A missing minute stays a gap instead of implying an observation there.
-  const path = points.map((point, index) =>
-    `${index === 0 || point.ts - points[index - 1].ts > 60_000 ? "M" : "L"}${x(point.ts).toFixed(2)},${y(point.value).toFixed(2)}`
+  const plot = plotObservations(points);
+  const path = plot.map(point =>
+    `${point.command}${x(point.ts).toFixed(2)},${y(point.value).toFixed(2)}`
   ).join(" ");
 
   return (
@@ -88,7 +63,9 @@ export function FluxChart({ points }: { points: Point[] }) {
         </g>;
       })}
       <path className="flux-line" d={path} />
-      <circle className="flux-point" cx={x(last.ts)} cy={y(last.value)} r="3" />
+      {plot.filter(point => point.marker).map(point => (
+        <circle key={point.ts} className="flux-point" cx={x(point.ts)} cy={y(point.value)} r="3" />
+      ))}
       <text x="62" y="213">{clock.format(first.ts)}</text>
       <text x={right} y="213" textAnchor="end">{clock.format(last.ts)}{localZone ? ` ${localZone}` : ""}</text>
     </svg>
@@ -159,10 +136,7 @@ export default function LiveDemo() {
     };
   }, [attempt]);
 
-  const points = data?.points ?? [];
-  const latest = points[points.length - 1];
-  const stale = !!data && (data.stale || failed || !!latest && now - latest.ts > 10 * 60_000);
-  const status = !data ? failed ? "Unavailable" : "Connecting" : !latest ? "Waiting for observations" : stale ? "Delayed data" : "Live observations";
+  const { points, latest, stale, status } = feedStatus(data, failed, now);
   const ratio = data && data.compressedBytes > 0 ? data.rawBytes / data.compressedBytes : null;
   const maxBytes = Math.max(data?.rawBytes ?? 0, data?.compressedBytes ?? 0, 1);
 

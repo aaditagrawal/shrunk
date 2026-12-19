@@ -27,3 +27,13 @@ for (const { name, offsets, commands } of [
     assert.doesNotMatch(path, /NaN|Infinity/);
   });
 }
+
+test('the chart marks isolated readings and the latest reading without bridging gaps', () => {
+  const points = [0, 2, 3, 5, 7, 8].map(offset => ({ ts: 1 + offset * 60_000, value: 2e-7 }));
+  const markup = renderToStaticMarkup(createElement(FluxChart, { points }));
+  const path = /<path class="flux-line" d="([^"]+)"/.exec(markup)[1];
+  assert.deepEqual(path.match(/[ML]/g), ['M', 'M', 'L', 'M', 'M', 'L']);
+  const markers = [...markup.matchAll(/<circle class="flux-point" cx="([^"]+)"/g)];
+  // The initial 900px viewport plots minutes 0..8 from x=62 to x=882.
+  assert.deepEqual(markers.map(match => Number(match[1])), [62, 574.5, 882]);
+});
