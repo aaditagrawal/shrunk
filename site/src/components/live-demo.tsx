@@ -136,7 +136,13 @@ export default function LiveDemo() {
     };
   }, [attempt]);
 
-  const { points, latest, stale, status } = feedStatus(data, failed, now);
+  const { points, latest, stale, status, expiresAt } = feedStatus(data, failed, now);
+  useEffect(() => {
+    if (expiresAt === undefined) return;
+    const timer = setTimeout(() => setNow(Date.now()), expiresAt - Date.now());
+    return () => clearTimeout(timer);
+  }, [expiresAt]);
+
   const ratio = data && data.compressedBytes > 0 ? data.rawBytes / data.compressedBytes : null;
   const maxBytes = Math.max(data?.rawBytes ?? 0, data?.compressedBytes ?? 0, 1);
 
@@ -154,7 +160,7 @@ export default function LiveDemo() {
 
         <div className="live-panel">
           <div className="live-panel-head">
-            <span className={`live-status${stale || failed ? " is-delayed" : ""}`} role="status">
+            <span className={`live-status${stale ? " is-delayed" : ""}`} role="status">
               <i aria-hidden="true" />{status}
             </span>
             <button className="live-refresh" type="button" disabled={loading} onClick={() => setAttempt(value => value + 1)}>
@@ -176,7 +182,7 @@ export default function LiveDemo() {
               <figcaption>Solar X-ray flux · W/m² · logarithmic scale · {integer.format(points.length)} plotted observations</figcaption>
             </figure>
           </> : <div className="live-empty">
-            <p>{!data ? failed ? "The measurement service could not be reached." : "Fetching solar observations…" : "No solar observations have been stored yet."}</p>
+            <p>{failed ? "The measurement service could not be reached." : data ? "No solar observations have been stored yet." : "Fetching solar observations…"}</p>
             <span>{failed ? "Try Refresh, or leave this page open to retry automatically." : "The chart will appear when measurements arrive."}</span>
           </div>}
 

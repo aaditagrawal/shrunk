@@ -19,7 +19,7 @@ export function handleLinkClick(
   navigate?: () => void,
 ) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  if (href.startsWith("#")) return;
+  if (href.startsWith("#") || !navigate) return;
   event.preventDefault();
-  navigate?.();
+  navigate();
 }

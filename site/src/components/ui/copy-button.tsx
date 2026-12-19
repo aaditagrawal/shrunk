@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { copyCode, type CopyStatus } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 
+const feedback = { idle: "", pending: "Copying…", copied: "Copied", failed: "Copy failed" };
+
 function CopyIcon() {
   return (
     <svg
@@ -47,31 +49,43 @@ export function CopyButton({
   className?: string;
 }) {
   const [status, setStatus] = useState<CopyStatus>("idle");
-  const copied = status === "copied";
 
   useEffect(() => {
-    if (!copied) return;
+    if (status !== "copied" && status !== "failed") return;
     const timeout = setTimeout(() => setStatus("idle"), 2000);
     return () => clearTimeout(timeout);
-  }, [copied]);
+  }, [status]);
 
   return (
-    <button
-      type="button"
-      className={cn(
-        "relative z-10 flex h-7 w-7 items-center justify-center rounded-md border border-zinc-800 bg-zinc-900 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-50",
-        className
-      )}
-      onClick={() => copyCode(code, navigator.clipboard, setStatus)}
-    >
-      <span className="sr-only">Copy</span>
-      {copied ? (
-        <span className="text-emerald-400">
-          <CheckIcon />
-        </span>
-      ) : (
-        <CopyIcon />
-      )}
-    </button>
+    <>
+      <span
+        role="status"
+        className={cn(
+          "font-mono text-xs",
+          status === "idle" && "sr-only",
+          status === "failed" ? "text-amber-300" : "text-zinc-300"
+        )}
+      >
+        {feedback[status]}
+      </span>
+      <button
+        type="button"
+        disabled={status === "pending"}
+        className={cn(
+          "relative z-10 flex h-7 w-7 items-center justify-center rounded-md border border-zinc-800 bg-zinc-900 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-50",
+          className
+        )}
+        onClick={() => copyCode(code, navigator.clipboard, setStatus)}
+      >
+        <span className="sr-only">Copy</span>
+        {status === "copied" ? (
+          <span className="text-emerald-400">
+            <CheckIcon />
+          </span>
+        ) : (
+          <CopyIcon />
+        )}
+      </button>
+    </>
   );
 }

@@ -26,17 +26,27 @@ export function readMeasurements(value: unknown): Measurements {
 
 export function plotObservations(points: Point[]) {
   // A missing minute stays a gap instead of implying an observation there.
-  return points.map((point, index) => ({
-    ...point,
-    command: index === 0 || point.ts - points[index - 1].ts > 60_000 ? "M" : "L",
-    marker: index === points.length - 1,
-  }));
+  const startsSegment = (i: number) => i === 0 || points[i].ts - points[i - 1].ts > 60_000;
+  return points.map((point, index) => {
+    const start = startsSegment(index);
+    return {
+      ...point,
+      command: start ? "M" : "L",
+      marker: index === points.length - 1 || (start && startsSegment(index + 1)),
+    };
+  });
 }
 
 export function feedStatus(data: { points: Point[]; stale: boolean } | null, failed: boolean, now: number) {
   const points = data?.points ?? [];
   const latest = points[points.length - 1];
-  const stale = !!data && (data.stale || failed || !!latest && now - latest.ts > 10 * 60_000);
-  const status = !data ? failed ? "Unavailable" : "Connecting" : !latest ? "Waiting for observations" : stale ? "Delayed data" : "Live observations";
-  return { points, latest, stale, status };
+  if (!latest) {
+    const status = failed ? "Unavailable" : data ? "Waiting for observations" : "Connecting";
+    return { points, latest, stale: !!data?.stale || failed, status };
+  }
+  // The feed is current through exactly ten minutes, inclusive.
+  const expiresAt = latest.ts + 10 * 60_000 + 1;
+  const stale = failed || !!data?.stale || now >= expiresAt;
+  const status = stale ? "Delayed data" : "Live observations";
+  return { points, latest, stale, status, expiresAt: stale ? undefined : expiresAt };
 }
